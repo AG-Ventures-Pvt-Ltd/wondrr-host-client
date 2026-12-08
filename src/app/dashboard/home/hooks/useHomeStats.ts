@@ -19,8 +19,10 @@ interface StatItem {
 
 interface UpcomingTrip {
   _id : string;
+  tripSlug: string;
   title: string;
   startDate: string;
+  endDate: string;
   totalBookings: number;
   totalSeats: number;
   status: string;
@@ -68,8 +70,10 @@ export const useHomeStats = () => {
 
     return batches.map((batch) => ({
       _id : batch._id,
+      tripSlug: batch.tripSlug,
       title: batch.tripTitle,
       startDate: batch.startDate,
+      endDate: batch.endDate,
       totalBookings: batch.totalBookings,
       totalSeats: batch.totalSeats,
       status: batch.status,

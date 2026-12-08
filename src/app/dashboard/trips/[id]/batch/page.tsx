@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
+import Button from '@/common/components/atoms/Button';
 import BackButton from '@/common/ui/BackButton';
 import { useInfiniteTripBatches } from '../../hooks/useInfiniteTripBatches';
 import Loader from '@/common/components/composites/Loader';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Plus } from 'lucide-react';
 import BatchFilters, { FilterType, BATCH_FILTERS } from './components/BatchFilters';
 import BatchCard from './components/BatchCard';
 import { DuplicateBatchModal } from './components/DuplicateBatchModal';
@@ -21,6 +22,7 @@ interface DuplicateTarget {
 
 const Batches = () => {
     const params = useParams();
+    const router = useRouter();
     const tripId = params.id as string;
     const [activeFilter, setActiveFilter] = useState<FilterType>('active');
     const limit = 10;
@@ -130,11 +132,17 @@ const Batches = () => {
         <div>
             <BackButton label="Back to Trip Overview" to={`/dashboard/trips/${tripId}`} className='mb-5' />
 
-            <div className="flex flex-col gap-2 mb-6">
-                <h1 className="text-xl text-maintext font-medium">
-                    All Batches - {title}
-                </h1>
-                <p className="text-base text-subtext">{location}</p>
+            <div className="flex justify-between items-start mb-6">
+                <div className="flex flex-col gap-2">
+                    <h1 className="text-xl text-maintext font-medium">
+                        All Batches - {title}
+                    </h1>
+                    <p className="text-base text-subtext">{location}</p>
+                </div>
+                <Button className="flex items-center gap-2" onClick={() => router.push(`/dashboard/trips/${tripId}/batch/create`)}>
+                    <Plus className="w-4 h-4 text-white" />
+                    <span className="text-sm text-white">Add Batch</span>
+                </Button>
             </div>
             <BatchFilters activeFilter={activeFilter} onChange={handleFilterChange} />
 

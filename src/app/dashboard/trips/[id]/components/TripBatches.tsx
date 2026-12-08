@@ -12,6 +12,7 @@ interface Batch {
     status: string;
     totalSeats: number;
     totalBookings: number;
+    revenue: string;
     occupancyPercent: number;
 }
 
@@ -34,7 +35,7 @@ const TripBatches: React.FC<TripBatchesProps> = ({ batches, tripId }) => {
     return (
         <Card className="flex flex-col gap-5">
             <div className="flex justify-between items-center">
-                <h2 className="text-base text-maintext">Trip Batches</h2>
+                <h2 className="text-base text-maintext">Upcoming Batches</h2>
                 <Button className="flex items-center gap-2" onClick={handleAddBatch}>
                     <Plus className="w-4 h-4 text-white" />
                     <span className="text-sm text-white">Add Batch</span>
@@ -43,19 +44,12 @@ const TripBatches: React.FC<TripBatchesProps> = ({ batches, tripId }) => {
             <div className="flex flex-col gap-4">
                 {batches.length === 0 ? (
                     <div className="text-center py-12 px-6">
-                        <div className="text-neutral-500 text-sm mb-4">
-                            You haven&apos;t added any batches yet
+                        <div className="text-neutral-500 text-sm mb-2">
+                            No upcoming batches
                         </div>
-                        <div className="text-neutral-400 text-xs mb-6">
-                            Add one to start receiving bookings
+                        <div className="text-neutral-400 text-xs">
+                            Use Add Batch to open new dates for bookings
                         </div>
-                        <Button 
-                            className="flex items-center gap-2 mx-auto" 
-                            onClick={handleAddBatch}
-                        >
-                            <Plus className="w-4 h-4 text-white" />
-                            <span className="text-sm text-white">Add Batch</span>
-                        </Button>
                     </div>
                 ) : (
                     batches.map((batch) => {
@@ -84,17 +78,14 @@ const TripBatches: React.FC<TripBatchesProps> = ({ batches, tripId }) => {
                                         <p className="text-sm text-neutral-500">{formatDateRangeWithDuration(batch.startDate, batch.endDate)}</p>
                                     </div>
                                 </div>
-                                <div className='text-subtext font-light text-sm -mt-2'>
-                                    {formatDateRangeWithDuration(batch.startDate, batch.endDate)} ·
-                                </div>
                                 <div className="grid grid-cols-4 gap-4">
                                     <div className="flex flex-col gap-1">
-                                        <span className="text-sm text-neutral-500">Seats</span>
-                                        <span className="text-sm text-maintext">{batch.totalSeats}</span>
+                                        <span className="text-sm text-neutral-500">Seats Booked</span>
+                                        <span className="text-sm text-maintext">{batch.totalBookings} / {batch.totalSeats}</span>
                                     </div>
                                     <div className="flex flex-col gap-1">
                                         <span className="text-sm text-neutral-500">Revenue</span>
-                                        <span className="text-sm text-maintext">{batch.totalBookings}</span>
+                                        <span className="text-sm text-maintext">{batch.revenue}</span>
                                     </div>
                                     <div className="flex flex-col gap-1">
                                         <span className="text-sm text-neutral-500">Occupancy</span>
