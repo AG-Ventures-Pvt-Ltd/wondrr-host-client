@@ -38,7 +38,7 @@ const toFormData = (raw: BatchDetailsApiResponse): Partial<BatchFormData> => {
     return {
         startDateTime: toISTDateTimeInput(raw.startDateTime),
         endDateTime: toISTDateInput(raw.endDateTime),
-        meetingPoint: meetingPoint.length ? meetingPoint : [{ location: '', pickupPrice: null }],
+        meetingPoint,
         dropPoint: (raw.dropPoint ?? []).flatMap(dp => (dp ? [dp._id] : [])),
         pointOfContact: {
             name: raw.pointOfContact?.name ?? '',

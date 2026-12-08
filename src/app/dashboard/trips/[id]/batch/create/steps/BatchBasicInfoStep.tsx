@@ -1,8 +1,9 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import { Autocomplete, Checkbox, TextField, createFilterOptions } from '@mui/material'
 import { Label } from '@/common/ui/label'
-import { MapPin, User, Phone, Users, Plus, Trash2, CheckCircle2, Pencil, IndianRupee } from 'lucide-react'
+import { MapPin, User, Phone, Users, Plus, Pencil, IndianRupee, X } from 'lucide-react'
 import CustomInput from '@/common/components/composites/CustomInput'
 import Button from '@/common/components/atoms/Button'
 import LocationPickerModal, {
@@ -13,52 +14,67 @@ import { useTripBatchResources } from '../hooks'
 import { useParams } from 'next/navigation'
 import { SavedLocation } from '../types'
 
-const LocationCard: React.FC<{
-  location: SavedLocation
-  isSelected: boolean
-  onClick: () => void
-  onEdit?: () => void
-}> = ({ location, isSelected, onClick, onEdit }) => (
-  <div className="relative">
-    <button
-      type="button"
-      onClick={onClick}
-      className={`w-full text-left rounded-lg border-2 p-3 pb-7 transition-all ${
-        isSelected
-          ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-300'
-          : 'border-neutral-200 bg-white hover:border-neutral-400 hover:bg-neutral-50'
-      }`}
-    >
-      {isSelected && (
-        <CheckCircle2 className="absolute top-2 right-2 w-4 h-4 text-blue-500 pointer-events-none" />
-      )}
-      <p className="text-sm font-medium text-neutral-900 pr-6 truncate">{location.name}</p>
-      {(location.geo?.city || location.geo?.state) && (
-        <p className="text-xs text-neutral-500 mt-0.5 truncate">
-          {[location.geo.city, location.geo.state].filter(Boolean).join(', ')}
-        </p>
-      )}
-      <span
-        className={`mt-1 inline-block text-xs px-1.5 py-0.5 rounded font-medium ${
-          location.category === 'meeting_point'
-            ? 'bg-green-100 text-green-700'
-            : 'bg-orange-100 text-orange-700'
-        }`}
-      >
-        {location.category === 'meeting_point' ? 'Meeting' : 'Drop'}
-      </span>
-    </button>
-    {onEdit && (
-      <button
-        type="button"
-        onClick={onEdit}
-        className="absolute bottom-2 right-2 p-1 rounded-md bg-white border border-neutral-200 hover:bg-neutral-100 text-neutral-500 hover:text-neutral-700 transition-colors shadow-sm z-10"
-        title="Edit location"
-      >
-        <Pencil className="w-3 h-3" />
-      </button>
+const placeLabel = (loc: SavedLocation) => [loc.geo?.city, loc.geo?.state].filter(Boolean).join(', ')
+
+// Search matches city/state too, not just the location name
+const filterLocations = createFilterOptions<SavedLocation>({
+  stringify: (loc) => `${loc.name} ${placeLabel(loc)}`,
+})
+
+/** Searchable multi-select dropdown of saved locations, with checkboxes and an edit pencil per option. */
+const LocationMultiSelect: React.FC<{
+  options: SavedLocation[]
+  value: SavedLocation[]
+  onChange: (value: SavedLocation[]) => void
+  onEdit: (loc: SavedLocation) => void
+  placeholder: string
+  loading: boolean
+  showChips?: boolean
+}> = ({ options, value, onChange, onEdit, placeholder, loading, showChips = true }) => (
+  <Autocomplete
+    multiple
+    disableCloseOnSelect
+    size="small"
+    options={options}
+    value={value}
+    loading={loading}
+    onChange={(_, next) => onChange(next)}
+    getOptionLabel={(loc) => loc.name}
+    isOptionEqualToValue={(a, b) => a._id === b._id}
+    filterOptions={filterLocations}
+    noOptionsText="No saved locations match. Use “Add Location” to create one."
+    {...(showChips ? {} : { renderValue: () => null })}
+    renderOption={(props, loc, { selected }) => {
+      const { key, ...optionProps } = props
+      return (
+        <li key={key} {...optionProps} className={`${optionProps.className ?? ''} flex! items-center gap-1`}>
+          <Checkbox size="small" checked={selected} sx={{ p: 0.5 }} />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm text-neutral-900 truncate">{loc.name}</p>
+            {placeLabel(loc) && <p className="text-xs text-neutral-500 truncate">{placeLabel(loc)}</p>}
+          </div>
+          <button
+            type="button"
+            title="Edit location"
+            className="p-1 rounded-md text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation()
+              onEdit(loc)
+            }}
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+        </li>
+      )
+    }}
+    renderInput={(params) => (
+      <TextField
+        {...params}
+        placeholder={value.length && !showChips ? `${value.length} selected. Search to add more` : placeholder}
+      />
     )}
-  </div>
+  />
 )
 
 const BatchBasicInfoStep: React.FC = () => {
@@ -77,10 +93,6 @@ const BatchBasicInfoStep: React.FC = () => {
     updateField,
     updatePointOfContact,
     updateMeetingPoint,
-    addMeetingPoint,
-    removeMeetingPoint,
-    addDropPoint,
-    removeDropPoint,
   } = useBatchFormStore()
 
   const { locations, totalDays, isLoading: loadingResources, refetch } =
@@ -105,9 +117,23 @@ const BatchBasicInfoStep: React.FC = () => {
     setLocationModalOpen(true)
   }
 
-  const handleLocationSaved = () => {
+  const handleLocationSaved = (saved: LocationPickerLocation) => {
     refetch()
+    // Newly created location: select it straight away
+    if (editingLocation) return
+    if (saved.category === 'meeting_point') {
+      updateField('meetingPoint', [...meetingPoint, { location: saved._id, pickupPrice: null }])
+    } else if (saved.category === 'drop_point') {
+      updateField('dropPoint', [...dropPoint, saved._id])
+    }
   }
+
+  // Keep entered pickup prices for points that stay selected
+  const setMeetingLocations = (selected: SavedLocation[]) =>
+    updateField(
+      'meetingPoint',
+      selected.map((loc) => meetingPoint.find((p) => p.location === loc._id) ?? { location: loc._id, pickupPrice: null })
+    )
 
   // Auto-fill endDateTime when startDateTime changes and totalDays is known
   useEffect(() => {
@@ -133,6 +159,9 @@ const BatchBasicInfoStep: React.FC = () => {
 
   const meetingPointLocations = locations.filter((l) => l.category === 'meeting_point')
   const dropPointLocations = locations.filter((l) => l.category === 'drop_point')
+  const byId = (id: string) => locations.find((l) => l._id === id)
+  const selectedMeeting = meetingPoint.flatMap((p) => (byId(p.location) ? [byId(p.location)!] : []))
+  const selectedDrops = dropPoint.flatMap((id) => (byId(id) ? [byId(id)!] : []))
 
   return (
     <div className="space-y-6">
@@ -175,184 +204,96 @@ const BatchBasicInfoStep: React.FC = () => {
       </div>
 
       {/* Meeting Points */}
-      <div className="space-y-4">
+      <div className="space-y-3">
         <div className="flex items-center justify-between">
           <Label className="text-sm flex items-center gap-2">
             <MapPin className="w-4 h-4 text-neutral-400" />
             Meeting Points
           </Label>
-          <div className="flex items-center gap-2">
-            <Button
-              onClick={() => openAddModal('meeting_point')}
-              variant="outlined"
-              className="text-xs"
-            >
-              <Plus className="w-4 h-4 mr-1" />
-              Add Location
-            </Button>
-            <Button onClick={addMeetingPoint} variant="outlined" className="text-xs">
-              <Plus className="w-4 h-4 mr-1" />
-              Add Meeting Point
-            </Button>
-          </div>
-        </div>
-
-        {meetingPoint.map((point, index) => (
-          <div key={index} className="border rounded-lg p-4 space-y-4 bg-neutral-50">
-            <div className="flex items-end justify-between gap-2 mb-2">
-              <h4 className="text-sm font-medium text-neutral-700">
-                Meeting Point {index + 1}
-              </h4>
-              {meetingPoint.length > 1 && (
-                <Button
-                  onClick={() => removeMeetingPoint(index)}
-                  variant="text"
-                  className="text-red-600 hover:text-red-700 hover:bg-red-50 text-xs"
-                >
-                  <Trash2 className="w-4 h-4 mr-1" />
-                  Remove
-                </Button>
-              )}
-            </div>
-
-            {/* Location card picker */}
-            {loadingResources ? (
-              <p className="text-xs text-neutral-400">Loading saved locations…</p>
-            ) : meetingPointLocations.length > 0 ? (
-              <div className="space-y-2">
-                <Label className="text-xs text-neutral-600">Select Location</Label>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
-                  {meetingPointLocations.map((loc) => (
-                    <LocationCard
-                      key={loc._id}
-                      location={loc}
-                      isSelected={point.location === loc._id}
-                      onClick={() => updateMeetingPoint(index, 'location', loc._id)}
-                      onEdit={() => openEditModal(loc)}
-                    />
-                  ))}
-                </div>
-                {point.location && (
-                  <p className="text-xs text-blue-600">
-                    Selected:{' '}
-                    {locations.find((l) => l._id === point.location)?.name ?? point.location}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="rounded-lg border border-dashed border-neutral-300 p-4 text-center">
-                <p className="text-xs text-neutral-500 mb-2">
-                  No meeting point locations saved yet
-                </p>
-                <button
-                  type="button"
-                  onClick={() => openAddModal('meeting_point')}
-                  className="text-xs text-blue-600 hover:text-blue-700 font-medium"
-                >
-                  + Add a meeting point location
-                </button>
-              </div>
-            )}
-
-            {/* Pickup Price */}
-            <div className="space-y-2">
-              <Label htmlFor={`meetingPoint-pickupPrice-${index}`} className="text-sm">
-                Pickup Price (₹)
-              </Label>
-              <CustomInput
-                id={`meetingPoint-pickupPrice-${index}`}
-                type="number"
-                placeholder="e.g., 500"
-                value={point.pickupPrice === null ? '' : point.pickupPrice}
-                onChange={(e) => updateMeetingPoint(index, 'pickupPrice', e.target.value)}
-                variant="input"
-                min={0}
-                step={100}
-                required
-              />
-            </div>
-          </div>
-        ))}
-
-        <p className="text-xs text-muted-foreground">
-          Add multiple meeting points where participants can be picked up
-        </p>
-      </div>
-
-      {/* Drop Points */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <Label className="text-sm flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-neutral-400" />
-            Drop Points
-          </Label>
-          <Button
-            onClick={() => openAddModal('drop_point')}
-            variant="outlined"
-            className="text-xs"
-          >
+          <Button onClick={() => openAddModal('meeting_point')} variant="outlined" className="text-xs">
             <Plus className="w-4 h-4 mr-1" />
             Add Location
           </Button>
         </div>
 
-        {loadingResources ? (
-          <p className="text-xs text-neutral-400">Loading saved locations…</p>
-        ) : dropPointLocations.length > 0 ? (
-          <div className="space-y-2">
-            <p className="text-xs text-neutral-500">Click cards to select / deselect drop-off points</p>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
-              {dropPointLocations.map((loc) => (
-                <LocationCard
-                  key={loc._id}
-                  location={loc}
-                  isSelected={dropPoint.includes(loc._id)}
-                  onClick={() => {
-                    if (dropPoint.includes(loc._id)) {
-                      removeDropPoint(loc._id)
-                    } else {
-                      addDropPoint(loc._id)
-                    }
-                  }}
-                  onEdit={() => openEditModal(loc)}
-                />
-              ))}
+        <LocationMultiSelect
+          options={meetingPointLocations}
+          value={selectedMeeting}
+          onChange={setMeetingLocations}
+          onEdit={openEditModal}
+          placeholder="Search and select meeting points"
+          loading={loadingResources}
+          showChips={false}
+        />
+
+        {meetingPoint.length > 0 && (
+          <div className="border rounded-lg divide-y bg-white">
+            <div className="grid grid-cols-[1fr_9rem_2rem] gap-3 px-3 py-2 text-xs text-neutral-500 bg-neutral-50 rounded-t-lg">
+              <span>Location</span>
+              <span>Pickup price (₹)</span>
+              <span />
             </div>
-            {dropPoint.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-2">
-                {dropPoint.map((id) => {
-                  const loc = locations.find((l) => l._id === id)
-                  return (
-                    <span
-                      key={id}
-                      className="inline-flex items-center gap-1 bg-orange-100 text-orange-800 text-xs px-2 py-1 rounded-full"
-                    >
-                      {loc?.name ?? id}
-                      <button
-                        type="button"
-                        onClick={() => removeDropPoint(id)}
-                        className="ml-0.5 hover:text-red-600 font-bold"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="rounded-lg border border-dashed border-neutral-300 p-4 text-center">
-            <p className="text-xs text-neutral-500 mb-2">No drop point locations saved yet</p>
-            <button
-              type="button"
-              onClick={() => openAddModal('drop_point')}
-              className="text-xs text-blue-600 hover:text-blue-700 font-medium"
-            >
-              + Add a drop point location
-            </button>
+            {meetingPoint.map((point, index) => {
+              const loc = byId(point.location)
+              return (
+                <div key={point.location || index} className="grid grid-cols-[1fr_9rem_2rem] gap-3 items-center px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="text-sm text-neutral-900 truncate">
+                      {loc?.name ?? (loadingResources ? 'Loading…' : 'Location not found')}
+                    </p>
+                    {loc && placeLabel(loc) && <p className="text-xs text-neutral-500 truncate">{placeLabel(loc)}</p>}
+                  </div>
+                  <CustomInput
+                    id={`meetingPoint-pickupPrice-${index}`}
+                    type="number"
+                    placeholder="0 for free"
+                    value={point.pickupPrice === null ? '' : point.pickupPrice}
+                    onChange={(e) => updateMeetingPoint(index, 'pickupPrice', e.target.value)}
+                    variant="input"
+                    min={0}
+                    step={100}
+                    required
+                  />
+                  <button
+                    type="button"
+                    title="Remove meeting point"
+                    onClick={() => updateField('meetingPoint', meetingPoint.filter((_, i) => i !== index))}
+                    className="p-1 rounded-md text-neutral-400 hover:text-red-600 hover:bg-red-50"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )
+            })}
           </div>
         )}
+
+        <p className="text-xs text-muted-foreground">
+          Pick every place participants can be picked up from, then set a pickup price for each
+        </p>
+      </div>
+
+      {/* Drop Points */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <Label className="text-sm flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-neutral-400" />
+            Drop Points
+          </Label>
+          <Button onClick={() => openAddModal('drop_point')} variant="outlined" className="text-xs">
+            <Plus className="w-4 h-4 mr-1" />
+            Add Location
+          </Button>
+        </div>
+
+        <LocationMultiSelect
+          options={dropPointLocations}
+          value={selectedDrops}
+          onChange={(selected) => updateField('dropPoint', selected.map((l) => l._id))}
+          onEdit={openEditModal}
+          placeholder="Search and select drop points"
+          loading={loadingResources}
+        />
 
         <p className="text-xs text-muted-foreground">Select drop-off locations for this batch</p>
       </div>

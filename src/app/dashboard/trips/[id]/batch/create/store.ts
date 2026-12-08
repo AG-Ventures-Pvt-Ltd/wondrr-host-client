@@ -5,12 +5,7 @@ import { BatchFormState, BatchFormData } from './types'
 const getInitialFormData = (): BatchFormData => ({
   startDateTime: `${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}T00:00`,
   endDateTime: '',
-  meetingPoint: [
-    {
-      location: '',
-      pickupPrice: null,
-    }
-  ],
+  meetingPoint: [],
   dropPoint: [],
   pointOfContact: {
     name: '',
@@ -50,36 +45,6 @@ export const useBatchFormStore = create<BatchFormState>((set) => ({
         validationErrors: state.validationErrors.length > 0 ? [] : state.validationErrors,
       }
     }),
-
-  addMeetingPoint: () =>
-    set((state) => ({
-      meetingPoint: [
-        ...state.meetingPoint,
-        {
-          location: '',
-          pickupPrice: null,
-        }
-      ],
-      validationErrors: state.validationErrors.length > 0 ? [] : state.validationErrors,
-    })),
-
-  removeMeetingPoint: (index) =>
-    set((state) => ({
-      meetingPoint: state.meetingPoint.filter((_, i) => i !== index),
-      validationErrors: state.validationErrors.length > 0 ? [] : state.validationErrors,
-    })),
-
-  addDropPoint: (locationId: string) =>
-    set((state) => ({
-      dropPoint: [...state.dropPoint, locationId],
-      validationErrors: state.validationErrors.length > 0 ? [] : state.validationErrors,
-    })),
-
-  removeDropPoint: (locationId: string) =>
-    set((state) => ({
-      dropPoint: state.dropPoint.filter(id => id !== locationId),
-      validationErrors: state.validationErrors.length > 0 ? [] : state.validationErrors,
-    })),
 
   setValidationErrors: (errors) => set({ validationErrors: errors }),
 
