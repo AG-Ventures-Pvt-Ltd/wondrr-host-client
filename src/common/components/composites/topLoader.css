@@ -1,0 +1,30 @@
+/* Idle: full width but invisible, so going idle reads as "finish and fade" */
+.top-loader {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  height: 3px;
+  width: 100%;
+  background: #155dfc;
+  box-shadow: 0 0 8px #155dfc;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 300ms ease 150ms;
+}
+
+/* Active: crawl toward 90% so it keeps moving without claiming to be done */
+.top-loader.is-active {
+  opacity: 1;
+  transition: none;
+  animation: top-loader-grow 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+
+@keyframes top-loader-grow {
+  from { width: 0; }
+  to { width: 90%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-loader.is-active { animation: none; width: 100%; }
+}

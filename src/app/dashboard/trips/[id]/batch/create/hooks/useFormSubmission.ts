@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useBatchFormStore } from '../store'
 import { validateBatchForm, prepareSubmissionData, scrollToTop } from '../utils'
-import  usePostData  from '@/common/services/usePostData'
+import usePostData from '@/common/services/usePostData'
 import { API_ENDPOINTS } from '@/common/constants/apiEndpoints'
 
 interface UseFormSubmissionProps {
@@ -12,59 +12,34 @@ interface UseFormSubmissionProps {
 }
 
 export const useFormSubmission = ({ tripId, isEditMode = false, batchId, onSuccess }: UseFormSubmissionProps) => {
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const formData = useBatchFormStore()
+  const queryClient = useQueryClient()
   const { setValidationErrors } = useBatchFormStore()
 
-  // Create batch mutation
-  const { mutate: createBatch } = usePostData({
-    url: `${API_ENDPOINTS.TRIPS.CREATE_HOST_BATCH}`,
+  const { mutate, isPending } = usePostData({
+    url: isEditMode && batchId ? API_ENDPOINTS.TRIPS.EDIT_BATCH(batchId) : API_ENDPOINTS.TRIPS.CREATE_HOST_BATCH,
     onSuccess: () => {
+      // Batch view, trip batch list, schedule and home all cache batch data
+      queryClient.invalidateQueries()
       onSuccess?.()
-      setIsSubmitting(false)
     },
   })
 
-  // Edit batch mutation
-  const { mutate: editBatch } = usePostData({
-    url: isEditMode && batchId ? API_ENDPOINTS.TRIPS.EDIT_BATCH(batchId) : '',
-    onSuccess: () => {
-      onSuccess?.()
-      setIsSubmitting(false)
-    },
-  })
-
-  const handleSubmit = async () => {
-    scrollToTop()
-    
-    const validation = validateBatchForm(formData)
+  const handleSubmit = () => {
+    if (isPending) return
+    const formData = useBatchFormStore.getState()
+    const validation = validateBatchForm(formData, { isEditMode })
 
     if (!validation.isValid) {
       setValidationErrors(validation.errors)
+      scrollToTop()
       return
     }
 
-    setIsSubmitting(true)
-
-    try {
-      const submissionData = prepareSubmissionData(formData, tripId!)
-      
-      if (isEditMode && batchId) {
-        editBatch(submissionData)
-      } else {
-        createBatch(submissionData)
-      }
-      setIsSubmitting(false)
-      
-    } catch (error) {
-      console.error(`Error ${isEditMode ? 'updating' : 'creating'} batch:`, error)
-      setIsSubmitting(false)
-      setValidationErrors([`An error occurred while ${isEditMode ? 'updating' : 'creating'} the batch. Please try again.`])
-    }
+    mutate(prepareSubmissionData(formData, tripId!))
   }
 
   return {
     handleSubmit,
-    isSubmitting,
+    isSubmitting: isPending,
   }
 }

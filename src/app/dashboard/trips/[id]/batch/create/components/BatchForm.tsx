@@ -8,11 +8,9 @@ import Button from '@/common/components/atoms/Button'
 import BackButton from '@/common/ui/BackButton'
 import { useBatchFormStore } from '../store'
 import { useFormSubmission } from '../hooks'
-import { notify } from '@/common/utils/notify'
 
 interface BatchFormProps {
   onCancel?: () => void
-  onSuccess?: () => void
   isEditMode?: boolean
   batchId?: string
   tripId?: string
@@ -30,13 +28,11 @@ const BatchForm: React.FC<BatchFormProps> = ({ onCancel, isEditMode = false, bat
     isEditMode,
     batchId,
     onSuccess: () => {
-
       if (isEditMode && batchId) {
         router.push(`/dashboard/trips/${tripId}/batch/${batchId}`)
       } else {
         router.push(`/dashboard/trips/${tripId}`)
       }
-      notify.success(isEditMode ? 'Batch updated successfully' : 'Batch added successfully')
     },
   })
 
