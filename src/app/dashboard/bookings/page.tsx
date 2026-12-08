@@ -11,6 +11,7 @@ import { useGetData } from '@/common/services/useGetData'
 import { API_ENDPOINTS } from '@/common/constants/apiEndpoints'
 import { BOOKINGS_COLUMNS } from './constants/constants'
 import { UsersRound } from 'lucide-react';
+import { Pagination } from '@mui/material';
 
 interface TripBatchMap {
   tripId: string
@@ -24,13 +25,13 @@ interface TripBatchMap {
 const BookingsContent = () => {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const [page, setPage] = useState(1)
-  const [limit] = useState(10)
-  
+  const limit = 10
+  const [page, setPage] = useState(() => Math.max(Number(searchParams.get('page')) || 1, 1))
+
   const [selectedTrip, setSelectedTrip] = useState<string>(searchParams.get('tripId') || 'all')
   const [selectedBatch, setSelectedBatch] = useState<string>(searchParams.get('batchId') || 'all')
 
-  const { bookings: bookingsData, total, isLoading } = useGetAllBookings(
+  const { bookings: bookingsData, total, totalPages, isLoading, isFetchingPage } = useGetAllBookings(
     page, 
     limit, 
     selectedTrip, 
@@ -45,10 +46,11 @@ const BookingsContent = () => {
     
     if (selectedTrip !== 'all') params.set('tripId', selectedTrip)
     if (selectedBatch !== 'all') params.set('batchId', selectedBatch)
+    if (page > 1) params.set('page', String(page))
 
     const queryString = params.toString()
     router.replace(`/dashboard/bookings${queryString ? `?${queryString}` : ''}`, { scroll: false })
-  }, [selectedTrip, selectedBatch, router])
+  }, [selectedTrip, selectedBatch, page, router])
 
   const trips = useMemo(() => {
     if (!tripBatchMaps) return [{ id: 'all', name: 'All Trips' }]
@@ -81,6 +83,9 @@ const BookingsContent = () => {
     return batchesByTrip
   }, [tripBatchMaps])
 
+  // Stale ?page= past the end (e.g. bookings dropped since): jump to the last page
+  if (!isLoading && totalPages > 0 && page > totalPages) setPage(totalPages)
+
   const filteredBookings = useMemo(() => {
     return bookingsData.filter(booking => booking.status === 'confirmed')
   }, [bookingsData])
@@ -88,6 +93,7 @@ const BookingsContent = () => {
   const handleClearFilters = () => {
     setSelectedTrip('all')
     setSelectedBatch('all')
+    setPage(1)
   }
 
   return (
@@ -108,6 +114,7 @@ const BookingsContent = () => {
                   onChange={(value) => {
                     setSelectedTrip(value)
                     setSelectedBatch('all')
+                    setPage(1)
                   }}
                   options={trips.map((trip) => ({
                     value: trip.id,
@@ -121,7 +128,10 @@ const BookingsContent = () => {
                 </label>
                 <CustomSelect
                   value={selectedBatch}
-                  onChange={(value) => setSelectedBatch(value)}
+                  onChange={(value) => {
+                    setSelectedBatch(value)
+                    setPage(1)
+                  }}
                   disabled={selectedTrip === 'all'}
                   options={batches[selectedTrip as keyof typeof batches]?.map((batch) => ({
                     value: batch.id,
@@ -172,8 +182,20 @@ const BookingsContent = () => {
               height="h-[calc(100vh-320px)]"
               keyExtractor={(item) => item.id}
             />
-            <div className="mt-2 text-sm text-subtext">
-              Showing {filteredBookings.length} of {total} bookings
+            <div className="mt-3 flex items-center justify-between">
+              <div className="text-sm text-subtext">
+                Showing {(page - 1) * limit + 1}–{(page - 1) * limit + filteredBookings.length} of {total} bookings
+              </div>
+              {totalPages > 1 && (
+                <Pagination
+                  count={totalPages}
+                  page={page}
+                  onChange={(_, value) => setPage(value)}
+                  disabled={isFetchingPage}
+                  color="primary"
+                  shape="rounded"
+                />
+              )}
             </div>
           </>
         )}

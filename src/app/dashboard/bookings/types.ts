@@ -33,7 +33,9 @@ export interface UseGetAllBookingsReturn {
   total: number
   page: number
   limit: number
+  totalPages: number
   isLoading: boolean
+  isFetchingPage: boolean
   error: unknown
 }
 
