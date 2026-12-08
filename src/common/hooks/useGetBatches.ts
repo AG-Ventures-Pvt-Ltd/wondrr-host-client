@@ -4,6 +4,7 @@ import type { UseQueryOptions } from '@tanstack/react-query';
 
 export interface BatchItem {
   _id: string;
+  tripSlug: string;
   tripTitle: string;
   startDate: string;
   endDate: string;

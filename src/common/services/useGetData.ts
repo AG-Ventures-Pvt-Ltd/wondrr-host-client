@@ -5,7 +5,7 @@ import { getData } from "./baseApi";
 
 export const useGetData = <T>(
   url: string,
-  options?: UseQueryOptions<T, Error>
+  options?: Omit<UseQueryOptions<T, Error>, 'queryKey' | 'queryFn'>
 ) => {
   return useQuery<T>({
     queryKey: [url],

@@ -31,7 +31,7 @@ const TripDetailsPage = () => {
     const deleteTripMutation = useDeleteTrip();
 
     const { tripDetails, isLoading, error } = useTripDetails(tripId);
-    const { tripBatches } = useTripBatchDetails(tripId, 1, 2);
+    const { tripBatches } = useTripBatchDetails(tripId, 1, 2, 'upcoming');
 
     const handleEditTrip = () => {
         router.push(`/dashboard/trips/${tripId}/edit`);

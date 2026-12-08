@@ -1,10 +1,11 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { Suspense, useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
 import Button from '@/common/components/atoms/Button'
 import Modal from '@/common/components/composites/Modal'
-import { useRouter } from 'next/navigation'
+import { Pagination } from '@mui/material'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useTrips } from './hooks/useTrips'
 import { useUpdateTripStatus } from './hooks/useUpdateTripStatus'
 import { useDeleteTrip } from './hooks/useDeleteTrip'
@@ -14,9 +15,21 @@ import TripsEmptyState from './components/TripsEmptyState'
 import TripCard from './components/TripCard'
 import DeleteTripModal from './[id]/components/DeleteTripModal'
 
-const Trips = () => {
+const TripsContent = () => {
     const router = useRouter()
-    const { trips, isLoading, error, refetch } = useTrips()
+    const searchParams = useSearchParams()
+    // Page lives in the URL so "back" from a trip returns to the same page
+    const page = Math.max(Number(searchParams.get('page')) || 1, 1)
+    const setPage = (next: number) =>
+        router.replace(next > 1 ? `/dashboard/trips?page=${next}` : '/dashboard/trips', { scroll: false })
+
+    const { trips, total, totalPages, isLoading, isFetchingPage, error, refetch } = useTrips(page)
+
+    // Deleting the last trip on a page (or a stale ?page=) leaves it empty: step back
+    const pageOutOfRange = !isLoading && totalPages > 0 && page > totalPages
+    useEffect(() => {
+        if (pageOutOfRange) router.replace(totalPages > 1 ? `/dashboard/trips?page=${totalPages}` : '/dashboard/trips', { scroll: false })
+    }, [pageOutOfRange, totalPages, router])
     const updateTripStatusMutation = useUpdateTripStatus()
     const deleteTripMutation = useDeleteTrip()
 
@@ -71,7 +84,7 @@ const Trips = () => {
             <div className="flex justify-between items-center mb-6">
                 <div className='flex-col'>
                     <div className="text-maintext text-xl font-medium">My Trips</div>
-                    <div className="text-subtext text-lg font-normal">{trips.length} {trips.length === 1 ? 'trip' : 'trips'}</div>
+                    <div className="text-subtext text-lg font-normal">{total} {total === 1 ? 'trip' : 'trips'}</div>
                 </div>
                 <Button className="bg-primary rounded-2xl" onClick={() => router.push('/dashboard/trips/create')}>
                     <Plus size={16} strokeWidth={4} />
@@ -79,10 +92,10 @@ const Trips = () => {
                 </Button>
             </div>
 
-            {trips.length === 0 ? (
+            {total === 0 ? (
                 <TripsEmptyState />
             ) : (
-                <div className="grid grid-cols-3 gap-6">
+                <div className={`grid grid-cols-3 gap-6 transition-opacity ${isFetchingPage ? 'opacity-60' : ''}`}>
                     {trips.map((trip) => (
                         <TripCard
                             key={trip.id}
@@ -92,6 +105,22 @@ const Trips = () => {
                             onDelete={handleDeleteClick}
                         />
                     ))}
+                </div>
+            )}
+
+            {totalPages > 1 && (
+                <div className="flex justify-center mt-8">
+                    <Pagination
+                        count={totalPages}
+                        page={Math.min(page, totalPages)}
+                        onChange={(_, value) => {
+                            setPage(value)
+                            window.scrollTo({ top: 0 })
+                        }}
+                        disabled={isFetchingPage}
+                        color="primary"
+                        shape="rounded"
+                    />
                 </div>
             )}
 
@@ -135,5 +164,11 @@ const Trips = () => {
         </div>
     )
 }
+
+const Trips = () => (
+    <Suspense fallback={<TripsLoadingState />}>
+        <TripsContent />
+    </Suspense>
+)
 
 export default Trips
