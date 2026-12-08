@@ -128,21 +128,8 @@ const BatchBasicInfoStep: React.FC = () => {
   const now = new Date()
   const todayStr = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 
-  const getCloseBookingConstraints = () => {
-    const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-    if (!startDateTime) return { min: today, max: '' }
-    // startDateTime is "YYYY-MM-DDTHH:MM" from datetime-local — split gives IST date directly
-    const startIST = new Date(startDateTime.split('T')[0] + 'T12:00:00+05:30')
-    const oneDayBefore = new Date(startIST.getTime() - 24 * 60 * 60 * 1000)
-    const threeDaysBefore = new Date(startIST.getTime() - 3 * 24 * 60 * 60 * 1000)
-    const minDate = threeDaysBefore > now ? threeDaysBefore : now
-    return {
-      min: minDate.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
-      max: oneDayBefore.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
-    }
-  }
-
-  const { max: closeBookingMax } = getCloseBookingConstraints()
+  // Stop bookings may be any day up to and including the trip start date
+  const closeBookingMax = startDateTime ? startDateTime.split('T')[0] : ''
 
   const meetingPointLocations = locations.filter((l) => l.category === 'meeting_point')
   const dropPointLocations = locations.filter((l) => l.category === 'drop_point')
@@ -385,7 +372,7 @@ const BatchBasicInfoStep: React.FC = () => {
           required
         />
         <p className="text-xs text-muted-foreground">
-          Last date for participants to book this batch
+          Bookings close at the start of this day. Pick any date up to the trip start date.
         </p>
       </div>
 

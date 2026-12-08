@@ -5,6 +5,7 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { logError } from '@/common/utils/logError';
 import { DM_Sans } from 'next/font/google';
 import { SessionProvider } from 'next-auth/react';
+import TopLoader from '@/common/components/composites/TopLoader';
 
 
 const dmSans = DM_Sans({
@@ -53,6 +54,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider theme={theme}>
       <QueryClientProvider client={queryClient}>
+        <TopLoader />
         <SessionProvider>
           {children}
         </SessionProvider>
