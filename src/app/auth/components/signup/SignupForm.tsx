@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { useRegister } from '../../hooks/useRegister'
 import { useVerifyOtp } from '@/common/hooks/useVerifyOtp'
+import usePostData from '@/common/services/usePostData'
+import { API_ENDPOINTS } from '@/common/constants/apiEndpoints'
 import StepIndicator from './components/StepIndicator'
 import Step1AboutYou from './components/Step1AboutYou'
 import Step2ContactDetails from './components/Step2ContactDetails'
@@ -39,6 +41,8 @@ const SignupForm = () => {
   const { register, isLoading, error } = useRegister()
   const { verifyOtp: verifyOtpMutation, isLoading: isVerifyingOtp, error: otpError, isSuccess: isOtpVerified, data: otpData } = useVerifyOtp()
 
+  const { mutateAsync: sendOtp, isPending: isResending } = usePostData({ url: API_ENDPOINTS.AUTH.SEND_OTP })
+
   const router = useRouter()
   // OTP Timer Effect
   useEffect(() => {
@@ -62,8 +66,8 @@ const SignupForm = () => {
   const handleSendOtp = async () => {
     try {
       await register({
-        fullName,
-        email,
+        fullName: fullName.trim(),
+        email: email.trim(),
         password,
         username,
         hostType,
@@ -84,10 +88,21 @@ const SignupForm = () => {
     }
   }
 
+  // register already created the user; resending must not call register again (409 conflict)
+  const handleResendOtp = async () => {
+    try {
+      await sendOtp({ email: email.trim() })
+      setOtp('')
+      setOtpTimer(OTP_TIMER_DURATION)
+    } catch (err) {
+      console.error('Resend OTP failed:', err)
+    }
+  }
+
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
-      const response = await verifyOtpMutation({ email, otp, purpose: 'signup' })
+      const response = await verifyOtpMutation({ email: email.trim(), otp, purpose: 'signup' })
       if (response.data.verified) {
         router.push('/auth?mode=login')
       }
@@ -244,9 +259,9 @@ const SignupForm = () => {
             otp={otp}
             otpTimer={otpTimer}
             isOtpSent={isOtpSent}
-            isLoading={isLoading}
+            isLoading={isResending}
             onOtpChange={setOtp}
-            onResendOtp={handleSendOtp}
+            onResendOtp={handleResendOtp}
           />
         )
       default:

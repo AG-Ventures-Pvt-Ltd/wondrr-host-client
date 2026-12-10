@@ -1,6 +1,7 @@
 export const API_ENDPOINTS = {
   AUTH: {
     REGISTER: 'api/client/v1/user/host/register',
+    SEND_OTP: 'api/client/v1/user/send-otp',
     VERIFY_OTP: 'api/client/v1/user/verifyOTP',
   },
   TRIPS: {
