@@ -1,7 +1,10 @@
 import { BatchFormData } from './types'
 import { ValidationResult } from '@/types/common'
 
-export const validateBatchForm = (formData: BatchFormData): ValidationResult => {
+export const validateBatchForm = (
+  formData: BatchFormData,
+  { isEditMode = false }: { isEditMode?: boolean } = {}
+): ValidationResult => {
   const errors: string[] = []
 
   // Batch Details validations
@@ -59,25 +62,19 @@ export const validateBatchForm = (formData: BatchFormData): ValidationResult => 
     }
   }
 
-  // Close booking validations
+  // Stop bookings: any day up to and including the trip start date
   if (formData.closeBooking && formData.startDateTime) {
-    const closeBookingDate = new Date(formData.closeBooking + 'T00:00')
     const startDateStr = formData.startDateTime.split('T')[0] // IST date from datetime-local
-    const startDate = new Date(startDateStr + 'T00:00')
     const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-    const today = new Date(todayStr + 'T00:00')
-    const threeDaysBeforeStart = new Date(startDate.getTime() - 3 * 24 * 60 * 60 * 1000)
 
-    if (closeBookingDate >= startDate) {
-      errors.push('Stop bookings date must be before the trip start date')
+    // "YYYY-MM-DD" strings compare chronologically
+    if (formData.closeBooking > startDateStr) {
+      errors.push('Stop bookings date cannot be after the trip start date')
     }
 
-    if (closeBookingDate < today) {
+    // An existing batch may already be past its stop date; don't block other edits
+    if (!isEditMode && formData.closeBooking < todayStr) {
       errors.push('Stop bookings date cannot be in the past')
-    }
-
-    if (closeBookingDate < threeDaysBeforeStart) {
-      errors.push('Stop bookings date cannot be more than 3 days before the start date')
     }
   }
 

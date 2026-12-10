@@ -46,10 +46,6 @@ export interface BatchFormState extends BatchFormData {
   updateField: <K extends keyof BatchFormData>(field: K, value: BatchFormData[K]) => void
   updatePointOfContact: (field: keyof PointOfContact, value: string) => void
   updateMeetingPoint: (index: number, field: keyof MeetingPoint, value: string | number) => void
-  addMeetingPoint: () => void
-  removeMeetingPoint: (index: number) => void
-  addDropPoint: (locationId: string) => void
-  removeDropPoint: (locationId: string) => void
   setValidationErrors: (errors: string[]) => void
   clearValidationErrors: () => void
   resetForm: () => void

@@ -1,75 +1,60 @@
 import { useGetData } from '@/common/services/useGetData';
 import { API_ENDPOINTS } from '@/common/constants/apiEndpoints';
-import { formatDateRangeWithDuration } from '@/common/utils/dateUtils';
+import { formatDate, formatDateRangeWithDuration, formatDateTime } from '@/common/utils/dateUtils';
 
+export interface BatchLocation {
+  _id: string;
+  name: string;
+  geo?: { address?: string; city?: string; state?: string };
+}
+
+/** Host-only batch record from GET .../batch/:batchId/manage (locations populated) */
 export interface BatchDetailsApiResponse {
   _id: string;
-  /** Trip title (returned as `title` by the server) */
   title: string;
-  /** ISO date string — aliased from model's startDateTime */
+  tripSlug: string;
+  tripLocation?: string;
   startDateTime: string;
-  /** ISO date string — aliased from model's endDateTime */
   endDateTime: string;
+  closeBooking?: string;
   status: string;
+  isCompleted?: boolean;
   totalSeats: number;
   totalBookings: number;
+  externalBookedSeats?: number;
+  availableSeats: number;
   revenue: number;
-  meetingPoint: Array<{
-    _id?: string;
-    location: {
-      _id: string;
-      name: string;
-      geo?: { address?: string; city?: string };
-    } | string;
-    pickupPrice: number;
-  }>;
-  dropPoint: Array<{
-    _id: string;
-    name: string;
-    geo?: { address?: string; city?: string };
-  } | string>;
-  pointOfContact: {
-    name: string;
-    phone: string;
-  };
-  closeBooking?: string;
   addOnPrice?: number;
-  tripTitle?: string;
-  tripLocation?: string;
-  availableSeats?: number;
+  meetingPoint: Array<{ _id?: string; location: BatchLocation | null; pickupPrice: number }>;
+  dropPoint: Array<BatchLocation | null>;
+  pointOfContact?: { name: string; phone: string };
 }
 
-interface BatchDetails {
-  id: string;
-  title: string;
-  dateRange: string;
-  status: string;
-  stats: {
-    revenue: string;
-    seatsFilledValue: string;
-  };
-  batchInfo: {
-    meetingPoint: BatchDetailsApiResponse['meetingPoint'];
-    dropPoint: BatchDetailsApiResponse['dropPoint'];
-    pointOfContact: string;
-    contactPhone: string;
-    addOnPrice: number;
-  };
-}
+export const locationLabel = (loc: BatchLocation | null | undefined) => {
+  if (!loc) return 'Deleted location';
+  const place = [loc.geo?.city, loc.geo?.state].filter(Boolean).join(', ');
+  return place ? `${loc.name} (${place})` : loc.name;
+};
 
 export const useBatchDetails = (batchId: string) => {
   const { data, isLoading, error, refetch } = useGetData<BatchDetailsApiResponse>(
     API_ENDPOINTS.TRIPS.GET_BATCH_DETAILS(batchId)
   );
 
-  const batchDetails: BatchDetails | null = data ? {
+  const batchDetails = data ? {
     id: data._id,
-    title: data.title || data.tripTitle || '',
+    title: data.title,
+    tripSlug: data.tripSlug,
+    tripLocation: data.tripLocation ?? '',
     dateRange: formatDateRangeWithDuration(data.startDateTime, data.endDateTime),
+    startsAt: formatDateTime(data.startDateTime),
+    closeBooking: data.closeBooking ? formatDate(data.closeBooking) : '—',
     status: data.status,
+    isCompleted: data.isCompleted ?? false,
     stats: {
-      revenue: `${data.revenue ?? 0}`,
-      seatsFilledValue: `${data.totalBookings ?? 0}/${data.totalSeats ?? 0}`,
+      revenue: (data.revenue ?? 0).toLocaleString('en-IN'),
+      seatsFilledValue: `${(data.totalBookings ?? 0) + (data.externalBookedSeats ?? 0)}/${data.totalSeats ?? 0}`,
+      availableSeats: Math.max(data.availableSeats ?? 0, 0),
     },
     batchInfo: {
       meetingPoint: data.meetingPoint ?? [],

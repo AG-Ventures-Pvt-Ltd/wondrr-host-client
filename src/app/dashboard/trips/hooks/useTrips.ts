@@ -1,13 +1,26 @@
+import { keepPreviousData } from '@tanstack/react-query';
 import { useGetData } from '@/common/services/useGetData';
 import { API_ENDPOINTS } from '@/common/constants/apiEndpoints';
 import { TripListApiResponse, TripList } from '../types';
 
-export const useTrips = () => {
-  const { data, isLoading, error, refetch } = useGetData<TripListApiResponse[]>(
-    API_ENDPOINTS.TRIPS.GET_HOST_TRIPS
+interface HostTripsPage {
+  trips: TripListApiResponse[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export const TRIPS_PAGE_SIZE = 12;
+
+export const useTrips = (page: number) => {
+  const { data, isLoading, isPlaceholderData, error, refetch } = useGetData<HostTripsPage>(
+    `${API_ENDPOINTS.TRIPS.GET_HOST_TRIPS}?page=${page}&limit=${TRIPS_PAGE_SIZE}`,
+    // Keep the current page on screen while the next one loads
+    { placeholderData: keepPreviousData }
   );
 
-  const trips: TripList[] = data?.map((trip) => ({
+  const trips: TripList[] = data?.trips.map((trip) => ({
     id: trip._id,
     name: trip.title,
     batches: `${trip.batches} ${trip.batches === 1 ? 'batch' : 'batches'}`,
@@ -21,7 +34,10 @@ export const useTrips = () => {
 
   return {
     trips,
+    total: data?.total ?? 0,
+    totalPages: data?.totalPages ?? 0,
     isLoading,
+    isFetchingPage: isPlaceholderData,
     error,
     refetch,
   };
