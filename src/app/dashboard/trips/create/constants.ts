@@ -250,8 +250,8 @@ export const FORM_STEPS = [
 
 export const VALIDATION_RULES = {
   MIN_TAGS: 7,
-  MIN_IMAGES: 5,
-  MIN_FAQS: 4,
+  MIN_IMAGES: 3,
+  MIN_FAQS: 2,
   MAX_IMAGE_SIZE: 10 * 1024 * 1024, // 10MB
   ACCEPTED_IMAGE_TYPES: ['image/png', 'image/jpeg', 'image/jpg'],
   MIN_ITINERARY_DAYS: 1,

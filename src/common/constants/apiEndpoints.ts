@@ -1,6 +1,7 @@
 export const API_ENDPOINTS = {
   AUTH: {
     REGISTER: 'api/client/v1/user/host/register',
+    SEND_OTP: 'api/client/v1/user/send-otp',
     VERIFY_OTP: 'api/client/v1/user/verifyOTP',
   },
   TRIPS: {
@@ -15,7 +16,7 @@ export const API_ENDPOINTS = {
       if (status && status !== 'all') url += `&status=${status}`;
       return url;
     },
-    GET_BATCH_DETAILS: (batchId: string) => `api/client/v1/trips/host/trip/batch/${batchId}`,
+    GET_BATCH_DETAILS: (batchId: string) => `api/client/v1/trips/host/trip/batch/${batchId}/manage`,
     EDIT_BATCH: (batchId: string) => `api/client/v1/trips/host/trip/batch/edit/${batchId}`,
     GET_TRIP_BATCH_RESOURCES: (tripSlug: string) => `api/client/v1/trips/host/trip/${tripSlug}/batch-resources`,
     DUPLICATE_BATCH: 'api/client/v1/trips/host/trip/batch/duplicate',
